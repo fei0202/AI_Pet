@@ -11,7 +11,8 @@
 │  ├─ constants.py           動畫清單、稱謂及 AI 預設值
 │  ├─ settings_window.py     主題、稱呼及功能開關面板
 │  ├─ chat.py                聊天視窗與桌寵對話氣泡
-│  ├─ ai.py                  AI API 背景請求與錯誤紀錄
+│  ├─ ai.py                  AI API 背景請求與錯誤紀錄（openai-agents）
+│  ├─ ai_tools.py            AI 工具註冊處（預留，目前為空）
 │  ├─ alarm.py               鬧鐘、倒計時與提醒視窗
 │  └─ clipboard_hex.py       剪貼簿百分號／十六進制解碼
 ├─ assets/
@@ -34,7 +35,8 @@
 - `src/constants.py`：定義五種 GIF 名稱、互動表情、性別稱謂與 AI 預設設定。
 - `src/settings_window.py`：調整對話氣泡／計數器／動畫符號底色、雙擊動作、稱呼、Windows 開機自啟、輸入計數及剪貼簿轉譯。
 - `src/chat.py`：聊天視窗、訊息呈現、圖片／文件附件選取與拖放、DOCX／文字抽取，以及桌寵短對話氣泡。
-- `src/ai.py`：背景呼叫 Gemini 相容 API、轉換文字／圖片／PDF 訊息格式、裁剪歷史；錯誤紀錄會遮蔽 API 金鑰與 URL 查詢字串。
+- `src/ai.py`：以 openai-agents（Agent + Runner + OpenAIChatCompletionsModel）在背景呼叫 OpenAI 相容 API、轉換文字／圖片／PDF 訊息格式、檢查 base_url、裁剪歷史；預設以 Runner.run_streamed 串流，透過 delta 訊號逐段把文字交給 chat.py 顯示；tracing 預設停用；錯誤紀錄會遮蔽 API 金鑰與 URL 查詢字串。
+- `src/ai_tools.py`：`get_tools()` 回傳要掛到 Agent 的 function tools；目前為空（單輪對話），日後可加入例如「分析 Python 程式碼錯誤原因」的工具，掛上後會自動允許多輪工具呼叫。
 - `src/alarm.py`：新增、保存、刪除及排程鬧鐘／倒計時，並顯示到期提醒。提示音目前使用 Windows `winsound`；非 Windows 系統會靜音。
 - `src/clipboard_hex.py`：監聽剪貼簿，嘗試解碼網址 `%XX` 與純十六進制、`0x`、`\\x` 格式；解碼結果由主視窗顯示並可點擊複製。
 
@@ -43,7 +45,7 @@
 - Python 3.13（目前文件建議版本）及 `requirements.txt` 中套件是執行原始碼的基礎。
 - PyQt6 為必要依賴；缺少時主程式會在匯入階段無法啟動。
 - pynput 用於全域鍵盤／滑鼠事件計數。若套件未安裝、系統權限不足或桌面環境不支援，桌寵仍可啟動，但輸入計數可能不可用。
-- AI 聊天需要網路、可用的 Gemini 相容 API 及個人 API 金鑰；這些不是啟動桌寵的必要條件。
+- AI 聊天需要網路、可用的 OpenAI 相容 API（`base_url` 例如 `https://generativelanguage.googleapis.com/v1beta/`） 及個人 API 金鑰；這些不是啟動桌寵的必要條件。
 - 開機自啟目前只實作 Windows 登錄檔設定。非 Windows 環境不提供此開關。
 
 五、資源與設定路徑

@@ -139,7 +139,7 @@ class SpeechBubble(QWidget):
 
 # [AI-NOTE][功能區塊] AI 聊天主視窗（AIChatWindow）：建立可捲動對話區、圖片附加、輸入框與傳送列
 class AIChatWindow(QWidget):
-    """AI 聊天視窗：訊息列表 + 輸入框（呼叫 Gemini 相容介面）"""
+    """AI 聊天視窗：訊息列表 + 輸入框（呼叫 OpenAI 相容介面）"""
 
     def __init__(self, pet, config, parent=None):
         super().__init__(parent)
@@ -148,6 +148,9 @@ class AIChatWindow(QWidget):
         self._history = [{"role": "system", "content": config.get("system_prompt", "")}]
         self._busy = False
         self._worker = None
+        # [AI-NOTE][功能區塊] 串流回覆暫存：目前正在逐字更新的助理訊息標籤與已收到的文字
+        self._stream_label = None
+        self._stream_text = ""
 
         self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.WindowStaysOnTopHint)
         self.setWindowTitle("🍵 和照顧員聊天")
@@ -398,6 +401,12 @@ class AIChatWindow(QWidget):
             )
         self._messages_layout.insertWidget(self._messages_layout.count() - 1, label)
         self._scroll.ensureWidgetVisible(label)
+        return label
+
+    def _scroll_to_bottom(self):
+        """等版面更新後捲到最底，讓串流中的文字保持可見"""
+        bar = self._scroll.verticalScrollBar()
+        QTimer.singleShot(0, lambda: bar.setValue(bar.maximum()))
 
     # [AI-NOTE][功能區塊] 訊息送出與背景回覆回呼：驗證金鑰與忙碌鎖、裁剪歷史、啟動 AIWorker 並切換桌寵思考狀態與彈出短氣泡
     def send(self):
@@ -441,6 +450,8 @@ class AIChatWindow(QWidget):
             self._history, int(self._config.get("max_history", 10))
         )
         self._busy = True
+        self._stream_label = None
+        self._stream_text = ""
         self._send_btn.setEnabled(False)
         self._input.setEnabled(False)
         self._worker = AIWorker(
@@ -450,12 +461,28 @@ class AIChatWindow(QWidget):
             list(self._history),
             self,
             self._pet._error_log_path,
+            stream=bool(self._config.get("stream", True)),
         )
+        self._worker.delta.connect(self._on_delta)
         self._worker.finished.connect(self._on_reply)
         self._pet.set_thinking(True)
         self._worker.start()
 
+    # [AI-NOTE][功能區塊] 串流片段回呼：第一個片段建立助理訊息，之後累加更新文字並捲動到底
+    def _on_delta(self, chunk):
+        if not chunk:
+            return
+        self._stream_text += chunk
+        if self._stream_label is None:
+            self._stream_label = self._add_message("assistant", self._stream_text)
+        else:
+            self._stream_label.setText(self._stream_text)
+        self._scroll_to_bottom()
+
     def _on_reply(self, text, error):
+        stream_label = self._stream_label
+        self._stream_label = None
+        self._stream_text = ""
         self._busy = False
         self._send_btn.setEnabled(True)
         self._input.setEnabled(True)
@@ -470,7 +497,12 @@ class AIChatWindow(QWidget):
             self._pet.show_bubble("唔，剛才出錯了…")
             return
         self._history.append({"role": "assistant", "content": text})
-        self._add_message("assistant", text)
+        if stream_label is not None:
+            # 以最終完整回覆校正（去除前後空白，或工具輪次中途的文字）
+            stream_label.setText(text)
+            self._scroll_to_bottom()
+        else:
+            self._add_message("assistant", text)
         self._pet.show_bubble(text)
 
     def closeEvent(self, event):

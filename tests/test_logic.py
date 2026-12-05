@@ -190,6 +190,15 @@ class QScrollArea(QLabel):
     def ensureWidgetVisible(self, w):
         pass
 
+    def verticalScrollBar(self):
+        if not hasattr(self, "_vbar"):
+            self._vbar = type(
+                "_ScrollBar",
+                (),
+                {"value": 0, "maximum": lambda self: 100, "setValue": lambda self, v: setattr(self, "value", v)},
+            )()
+        return self._vbar
+
 
 class QLineEdit(_QObject):
     def __init__(self, *a, **k):
@@ -852,9 +861,9 @@ check(
 check("AI 配置包含 api_key 欄位", "api_key" in p.ai_config)
 check("AI 配置包含 base_url 欄位", "base_url" in p.ai_config)
 check(
-    "預設 API 為 Gemini 原生端點",
+    "預設 API 為 Gemini OpenAI 相容端點",
     pet.AI_CONFIG_TEMPLATE["base_url"]
-    == "https://generativelanguage.googleapis.com/v1beta",
+    == "https://generativelanguage.googleapis.com/v1beta/openai",
 )
 check(
     "預設文字與視覺模型為 Gemini 3.5 Flash",
@@ -1002,89 +1011,210 @@ with tempfile.TemporaryDirectory() as temp_dir:
             "dummy-test-key" not in error_log and "[REDACTED]" in error_log,
         )
 
-# [AI-NOTE][功能區塊] Gemini 原生 API 請求與回應模擬測試：替換 urlopen 驗證端點 URL、角色映射、圖片 inlineData、逾時與回應解析
+# [AI-NOTE][功能區塊] openai-agents 請求模擬測試：替換 Runner.run 驗證 instructions、角色、圖片 input_image、PDF input_file、逾時、工具擴充點與回應解析
 import ai as ai_module
 
-_original_urlopen = ai_module.urllib.request.urlopen
-_captured_requests = []
+_captured_runs = []
 
 
-class _FakeResponse:
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        pass
-
-    def read(self):
-        return json.dumps(
-            {"candidates": [{"content": {"parts": [{"text": "Gemini 回覆"}]}}]}
-        ).encode()
+class _FakeRunResult:
+    def __init__(self, output):
+        self.final_output = output
 
 
-def _fake_urlopen(request, timeout):
-    _captured_requests.append((request, timeout))
-    return _FakeResponse()
+async def _fake_runner_run(agent, items, max_turns=10, **kwargs):
+    _captured_runs.append((agent, items, max_turns))
+    return _FakeRunResult("模型回覆")
 
 
-ai_module.urllib.request.urlopen = _fake_urlopen
+async def _failing_runner_run(agent, items, max_turns=10, **kwargs):
+    raise RuntimeError("upstream failed: dummy-key")
+
+
+_original_runner_run = ai_module.Runner.run
+_test_messages = [
+    {"role": "system", "content": "使用繁體中文回答"},
+    {"role": "user", "content": "你好"},
+    {"role": "assistant", "content": "你好呀"},
+    {
+        "role": "user",
+        "content": [
+            {
+                "type": "image_url",
+                "image_url": {"url": "data:image/png;base64,aW1hZ2U="},
+            },
+            {
+                "type": "inline_data",
+                "mime_type": "application/pdf",
+                "data": "cGRm",
+            },
+            {"type": "text", "text": "圖片裡有什麼？"},
+        ],
+    },
+]
+_unused_log = os.path.join(tempfile.gettempdir(), "unused-error-test.txt")
+ai_module.Runner.run = _fake_runner_run
 try:
     _worker = pet.AIWorker(
-        "https://generativelanguage.googleapis.com/v1beta",
+        "https://generativelanguage.googleapis.com/v1beta/openai",
         "dummy-key",
         "gemini-3.5-flash",
-        [
-            {"role": "system", "content": "使用繁體中文回答"},
-            {"role": "user", "content": "你好"},
-            {"role": "assistant", "content": "你好呀"},
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": "data:image/png;base64,aW1hZ2U="},
-                    },
-                    {
-                        "type": "inline_data",
-                        "mime_type": "application/pdf",
-                        "data": "cGRm",
-                    },
-                    {"type": "text", "text": "圖片裡有什麼？"},
-                ],
-            },
-        ],
-        log_path=os.path.join(tempfile.gettempdir(), "unused-error-test.txt"),
+        _test_messages,
+        log_path=_unused_log,
+        stream=False,
     )
+    _created_clients = []
+    _original_create_client = _worker._create_client
+
+    def _record_client():
+        client = _original_create_client()
+        _created_clients.append(client)
+        return client
+
+    _worker._create_client = _record_client
     _reply = []
     _worker.finished.connect(lambda text, error: _reply.append((text, error)))
     _worker.run()
-finally:
-    ai_module.urllib.request.urlopen = _original_urlopen
 
-_request, _timeout = _captured_requests[0]
-_payload = json.loads(_request.data.decode("utf-8"))
+    _tool_worker = pet.AIWorker(
+        "https://api.example.test/v1",
+        "dummy-key",
+        "test-model",
+        [{"role": "user", "content": "hi"}],
+        log_path=_unused_log,
+        tools=[ai_module.Agent(name="fake-tool-holder").as_tool("fake_tool", "fake")],
+        stream=False,
+    )
+    _tool_worker.run()
+finally:
+    ai_module.Runner.run = _original_runner_run
+
+_agent, _items, _max_turns = _captured_runs[0]
+check("請求使用 OpenAIChatCompletionsModel", isinstance(_agent.model, ai_module.OpenAIChatCompletionsModel))
+check("system 訊息轉為 Agent instructions", _agent.instructions == "使用繁體中文回答")
 check(
-    "Gemini 使用 generateContent 原生端點",
-    "/models/gemini-3.5-flash:generateContent?key=dummy-key" in _request.full_url,
+    "user／assistant 角色保留",
+    _items[0] == {"role": "user", "content": "你好"}
+    and _items[1] == {"role": "assistant", "content": "你好呀"},
 )
 check(
-    "Gemini 請求轉換 system 與 assistant 角色",
-    _payload["systemInstruction"]["parts"][0]["text"] == "使用繁體中文回答"
-    and _payload["contents"][1]["role"] == "model",
+    "base64 圖片轉為 input_image",
+    _items[2]["content"][0]
+    == {"type": "input_image", "image_url": "data:image/png;base64,aW1hZ2U=", "detail": "auto"},
 )
 check(
-    "Gemini 請求轉換 base64 圖片格式",
-    _payload["contents"][2]["parts"][0]["inlineData"]["mimeType"] == "image/png"
-    and _payload["contents"][2]["parts"][0]["inlineData"]["data"] == "aW1hZ2U=",
+    "PDF 轉為 input_file data URL",
+    _items[2]["content"][1]["type"] == "input_file"
+    and _items[2]["content"][1]["file_data"] == "data:application/pdf;base64,cGRm"
+    and _items[2]["content"][1]["filename"].endswith(".pdf"),
 )
+check("文字轉為 input_text", _items[2]["content"][2] == {"type": "input_text", "text": "圖片裡有什麼？"})
 check(
-    "Gemini 請求轉換 PDF inlineData",
-    _payload["contents"][2]["parts"][1]["inlineData"]["mimeType"]
-    == "application/pdf"
-    and _payload["contents"][2]["parts"][1]["inlineData"]["data"] == "cGRm",
+    "client 使用設定的 base_url 與逾時",
+    str(_created_clients[0].base_url).rstrip("/")
+    == "https://generativelanguage.googleapis.com/v1beta/openai"
+    and _created_clients[0].timeout == 60,
 )
-check("Gemini 請求逾時採用正常專案設定", _timeout == 60)
-check("Gemini 回覆解析成功", _reply == [("Gemini 回覆", "")])
+check("無工具時單輪請求", _max_turns == 1 and _agent.tools == [])
+check("預設工具列表為空", ai_module.ai_tools.get_tools() == [])
+check("有工具時掛載並允許多輪", len(_captured_runs[1][0].tools) == 1 and _captured_runs[1][2] == ai_module.MAX_TOOL_TURNS)
+# 測試用 pyqtSignal mock 為類別層級共用，只檢查第一筆回覆
+check("模型回覆解析成功", _reply[:1] == [("模型回覆", "")])
+
+# base_url 檢查：Gemini 原生端點需提示使用者修改
+try:
+    ai_module.validate_base_url("https://generativelanguage.googleapis.com/v1beta")
+    _native_rejected = False
+except ValueError as _e:
+    _native_rejected = "v1beta/openai" in str(_e)
+check("Gemini 原生端點會要求改 base_url", _native_rejected)
+check(
+    "OpenAI 相容端點通過檢查",
+    ai_module.validate_base_url("https://generativelanguage.googleapis.com/v1beta/openai/")
+    == "https://generativelanguage.googleapis.com/v1beta/openai"
+    and ai_module.validate_base_url("http://localhost:11434/v1") == "http://localhost:11434/v1",
+)
+
+# 錯誤路徑：回傳錯誤訊息並寫入已脫敏的 ERROR.TXT
+with tempfile.TemporaryDirectory() as temp_dir:
+    _err_log = os.path.join(temp_dir, "ERROR.TXT")
+    ai_module.Runner.run = _failing_runner_run
+    try:
+        _err_worker = pet.AIWorker(
+            "https://api.example.test/v1", "dummy-key", "test-model",
+            [{"role": "user", "content": "hi"}], log_path=_err_log, stream=False,
+        )
+        _err_reply = []
+        _err_worker.finished.connect(lambda text, error: _err_reply.append((text, error)))
+        _err_worker.run()
+    finally:
+        ai_module.Runner.run = _original_runner_run
+    _err_text = open(_err_log, encoding="utf-8").read()
+    check("請求失敗時回傳錯誤訊息", _err_reply and _err_reply[0][0] == "" and _err_reply[0][1])
+    check("請求失敗時寫入脫敏日誌", "dummy-key" not in _err_text and "[REDACTED]" in _err_text)
+
+    _native_log = os.path.join(temp_dir, "NATIVE.TXT")
+    _native_worker = pet.AIWorker(
+        "https://generativelanguage.googleapis.com/v1beta", "dummy-key", "m",
+        [{"role": "user", "content": "hi"}], log_path=_native_log,
+    )
+    _native_reply = []
+    _native_worker.finished.connect(lambda text, error: _native_reply.append((text, error)))
+    _native_worker.run()
+    check("原生端點不送出請求並提示修改", _native_reply and "base_url" in _native_reply[0][1])
+
+# [AI-NOTE][功能區塊] 串流回應測試：替換 Runner.run_streamed，驗證 delta 逐段發送、非文字事件略過與最終回覆
+from openai.types.responses import ResponseTextDeltaEvent as _DeltaEvent
+
+
+class _FakeStreamEvent:
+    def __init__(self, event_type, data):
+        self.type = event_type
+        self.data = data
+
+
+class _FakeStreamResult:
+    def __init__(self, chunks):
+        self._chunks = chunks
+        self.final_output = None
+
+    async def stream_events(self):
+        yield _FakeStreamEvent("agent_updated_stream_event", None)
+        for chunk in self._chunks:
+            yield _FakeStreamEvent(
+                "raw_response_event",
+                _DeltaEvent.model_construct(type="response.output_text.delta", delta=chunk),
+            )
+        yield _FakeStreamEvent("raw_response_event", object())
+        self.final_output = "".join(self._chunks)
+
+
+_streamed_calls = []
+
+
+def _fake_run_streamed(agent, items, max_turns=10, **kwargs):
+    _streamed_calls.append((agent, items, max_turns))
+    return _FakeStreamResult(["慢慢", "來", "喔"])
+
+
+_original_run_streamed = ai_module.Runner.run_streamed
+ai_module.Runner.run_streamed = _fake_run_streamed
+try:
+    _stream_worker = pet.AIWorker(
+        "https://api.example.test/v1", "dummy-key", "test-model",
+        [{"role": "system", "content": "S"}, {"role": "user", "content": "hi"}],
+        log_path=_unused_log,
+    )
+    _deltas = []
+    _stream_done = []
+    _stream_worker.delta.connect(lambda chunk: _deltas.append(chunk))
+    _stream_worker.finished.connect(lambda text, error: _stream_done.append((text, error)))
+    _stream_worker.run()
+finally:
+    ai_module.Runner.run_streamed = _original_run_streamed
+check("預設使用串流請求", len(_streamed_calls) == 1 and _streamed_calls[0][2] == 1)
+check("串流逐段發送文字 delta", _deltas[-3:] == ["慢慢", "來", "喔"])
+check("串流完成後回傳完整回覆", ("慢慢來喔", "") in _stream_done)
 
 # [AI-NOTE][功能區塊] 稱謂提示詞、歷史裁剪、短氣泡、圖片題與思考表情測試
 # ============ 使用者性別與稱謂 ============
@@ -1289,6 +1419,20 @@ with tempfile.TemporaryDirectory() as _attachment_dir:
         _drop_event.accepted
         and _win._pending_attachment["name"] == "notes.txt",
     )
+# 聊天室串流顯示：delta 累加到同一則訊息，完成後以完整回覆校正並寫入歷史
+_win._stream_label = None
+_win._stream_text = ""
+_win._on_delta("你")
+_stream_bubble = _win._stream_label
+_win._on_delta("好")
+check("串流片段累加到同一則訊息", _stream_bubble is _win._stream_label and _stream_bubble.text() == "你好")
+_win._on_reply("你好！", "")
+check(
+    "串流完成後以完整回覆校正並寫入歷史",
+    _stream_bubble.text() == "你好！"
+    and _win._stream_label is None
+    and _win._history[-1] == {"role": "assistant", "content": "你好！"},
+)
 _win.close()
 os.remove(_tmp_img)
 

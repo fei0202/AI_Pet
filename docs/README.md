@@ -1,6 +1,6 @@
 # 照顧員桌寵（PyQt6）
 
-一個常駐桌面的 GIF 桌寵，提供主題設定、定時提醒、輸入計數、剪貼簿轉譯，以及可選用的 Gemini 聊天與圖片問答。
+一個常駐桌面的 GIF 桌寵，提供主題設定、定時提醒、輸入計數、剪貼簿轉譯，以及可選用的 AI 聊天與圖片問答（任意 OpenAI 相容 API）。
 
 ## 環境與啟動
 
@@ -53,7 +53,7 @@ py -3.13(或以上) -m venv .venv
 
 ## AI 聊天
 
-聊天視窗使用 Gemini 相容的 `generateContent` API，支援文字聊天、圖片與 PDF 問答，以及文件文字分析，請求在背景執行。可將單一檔案拖進聊天室，或按「附件」選取；支援 PNG、JPG、JPEG、BMP、GIF、PDF、DOCX、TXT、MD、CSV、JSON，單檔上限 15 MB。圖片與 PDF 傳送檔案內容，DOCX 與文字檔會抽取文字；不支援的格式不會送出。只有使用 AI 聊天時才需要網路與有效 API 金鑰；空白金鑰不會妨礙桌寵本身啟動。
+聊天視窗透過 `openai-agents` 呼叫任意 OpenAI 相容的 Chat Completions API（預設 Gemini），支援文字聊天、圖片與 PDF 問答，以及文件文字分析，請求在背景執行，回覆預設以串流方式逐字顯示。可將單一檔案拖進聊天室，或按「附件」選取；支援 PNG、JPG、JPEG、BMP、GIF、PDF、DOCX、TXT、MD、CSV、JSON，單檔上限 15 MB。圖片與 PDF 傳送檔案內容，DOCX 與文字檔會抽取文字；不支援的格式不會送出。只有使用 AI 聊天時才需要網路與有效 API 金鑰；空白金鑰不會妨礙桌寵本身啟動。
 
 設定檔範本實際名稱為 `config/AI配置.json.example.txt`。第一次執行會在 `config/` 建立內建預設的 `AI配置.json`；要啟用 AI，先複製範本並編輯金鑰：
 
@@ -61,7 +61,19 @@ py -3.13(或以上) -m venv .venv
 Copy-Item 'config\AI配置.json.example.txt' 'config\AI配置.json'
 ```
 
-在新檔填入 `api_key`。`base_url`、文字模型、視覺模型、角色提示詞與對話歷史上限也可在 JSON 中調整。角色預設為語氣溫柔、簡短回應的「照顧員」。請勿分享含真實金鑰的 `AI配置.json`；AI 錯誤紀錄會遮蔽金鑰與 URL 查詢字串。
+在新檔填入 `api_key`。`base_url`、文字模型、視覺模型、角色提示詞、對話歷史上限與 `stream`（串流回應，預設 `true`；若相容端點不支援串流可改為 `false`）也可在 JSON 中調整。角色預設為語氣溫柔、簡短回應的「照顧員」。請勿分享含真實金鑰的 `AI配置.json`；AI 錯誤紀錄會遮蔽金鑰與 URL 查詢字串。
+
+> **重要：`base_url` 必須是 OpenAI 相容端點。** 舊版使用的 Gemini 原生端點 `https://generativelanguage.googleapis.com/v1beta` 已不再支援，請改為 `https://generativelanguage.googleapis.com/v1beta/openai`，否則聊天時會直接提示修改。
+
+常見 `base_url` 範例：
+
+| 供應商 | base_url |
+| --- | --- |
+| Gemini | `https://generativelanguage.googleapis.com/v1beta/openai` |
+| OpenAI | `https://api.openai.com/v1` |
+| OpenRouter | `https://openrouter.ai/api/v1` |
+
+圖片以 `image_url`（base64 data URL）送出；PDF 等檔案以 Chat Completions `file` 內容送出，部分相容端點可能不支援檔案輸入。openai-agents 的 tracing 預設停用，對話內容不會上傳至 OpenAI 追蹤服務。
 
 ## 專案內容
 

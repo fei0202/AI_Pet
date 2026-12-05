@@ -26,6 +26,7 @@ AI 聊天：
 模組結構：
     src/constants.py        常量配置（GIF 列表、AI 配置模板）
     src/ai.py               AI 後臺請求執行緒 + 訊息歷史裁剪
+    src/ai_tools.py         AI 工具註冊處（預留，目前為空）
     src/chat.py             AI 聊天（短氣泡 + 聊天視窗）
     src/alarm.py            定時提醒（鬧鐘 + 倒計時）
     src/clipboard_hex.py    剪貼簿網址／十六進制自動轉譯監聽器
@@ -689,7 +690,7 @@ class DesktopPet(QLabel):
                 self,
                 "AI 未配置",
                 "請先編輯程式目錄下 config/AI配置.json，\n"
-                "填入 api_key 和 base_url（任意 Gemini 相容介面）後重試。",
+                "填入 api_key 和 base_url（任意 OpenAI 相容介面）後重試。",
                 QMessageBox.Icon.Information,
             )
             return
