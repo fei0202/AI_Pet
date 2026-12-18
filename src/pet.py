@@ -541,20 +541,16 @@ class DesktopPet(QLabel):
         painter.drawPixmap(pad + offset["x"], pad + offset["y"], current_frame)
         painter.end()
         current_frame = canvas
-        if self.scale_factor != 1.0:
-            new_w = int(canvas_w * self.scale_factor)
-            new_h = int(canvas_h * self.scale_factor)
-            scaled_frame = current_frame.scaled(
-                new_w,
-                new_h,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-            self.setPixmap(scaled_frame)
-            self.setFixedSize(new_w, new_h)
-        else:
-            self.setPixmap(current_frame)
-            self.adjustSize()
+        new_w = int(canvas_w * self.scale_factor)
+        new_h = int(canvas_h * self.scale_factor)
+        scaled_frame = current_frame.scaled(
+            new_w,
+            new_h,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self.setPixmap(scaled_frame)
+        self.setFixedSize(new_w, new_h)
         if hasattr(self, "_input_counter_strip"):
             self._refresh_input_counter_strip()
 
