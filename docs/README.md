@@ -107,7 +107,7 @@ pyinstaller --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" -
 
 ### 原創內容與 AI 輔助說明
 * **原創美術與角色視覺：** 本專案內所有角色外觀、動作動畫、圖集與視覺介面素材，均為本團隊成員原創設計與繪製，其著作權與相關智慧財產權歸本團隊所有。
-* **程式碼與開發過程：** 本專案核心功能、AI 程式學習引導系統與筆記整合模組為本團隊開發，開發過程中部分架構參考開源專案 [`remielle-codex-pet`](https://github.com/HanaAyane/remielle-codex-pet) 並進行重構與擴充；部分程式碼與文件亦結合 AI 工具輔助生成與調校。上述開發與輔助過程均不影響本團隊對原創美術與核心創作部分之權利歸屬。
+* **程式碼與開發過程：** 本專案核心功能、AI 程式學習引導系統與筆記整合模組為本團隊開發，開發過程中部分架構參考開源專案 [`remielle-codex-pet`](https://github.com/HanaAyane/remielle-codex-pet) 、[`小蕾米桌宠（源码版 · PyQt6）`](https://github.com/todaywish945-ux/-)並進行重構與擴充；部分程式碼與文件亦結合 AI 工具輔助生成與調校。上述開發與輔助過程均不影響本團隊對原創美術與核心創作部分之權利歸屬。
 
 ### 使用邊界
 * 本專案僅供個人學習、非商業展示與學術／技術交流使用。
