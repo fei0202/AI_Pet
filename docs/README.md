@@ -113,6 +113,11 @@ pyinstaller --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" -
 - **直接來源：** mtdybczjsy 的「小蕾米桌宠源码（PyQt6）」（[remilia-desktop-pet](https://github.com/wrwktwp2vt-cloud/remilia-desktop-pet)、[後續版本](https://github.com/todaywish945-ux/-)）。未找到涵蓋桌寵程式的授權條款。⚠️ 待確認：取得原作者書面同意。
 - **間接來源：** ZanyZebra 的 [Little-Remielle](https://github.com/ZanyZebra1127/Little-Remielle)，採 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。mtdybczjsy 的版本由此還原並移植至 PyQt6。
 
+署名：
+
+> 本專案部分程式改作自 [Little-Remielle](https://github.com/ZanyZebra1127/Little-Remielle)，Copyright (c) 2026 ZanyZebra，依 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 授權使用，原作按現狀提供、不附任何擔保。
+> 已修改：先由 mtdybczjsy 移植至 PyQt6 並擴充，再由本團隊改寫主視窗與對話氣泡、更換角色素材並新增功能。原作者未對本專案背書。
+
 修改範圍：
 
 - **大致沿用：** 定時提醒。
@@ -125,7 +130,7 @@ pyinstaller --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" -
 
 ### 美術素材
 
-目前使用的五個角色動畫與兩張插圖由團隊成員提交，不是上游素材。⚠️ 待確認：繪者、參考對象，以及是否使用 AI 工具；確認前不宣稱「均為原創」。
+目前使用的五個角色動畫與兩張插圖由【繪者】繪製，無特別參考對象，也不是上游素材。⚠️ 待確認：繪者是否為參賽隊員（若不是，需取得書面同意），以及是否使用 AI 工具。
 
 ### AI 輔助
 
@@ -133,7 +138,9 @@ pyinstaller --clean --noconfirm --onefile --windowed --name "Caregiver-AI-Pet" -
 
 ### 使用邊界
 
-- 源自 Little-Remielle 的部分依 CC BY-NC-SA 4.0 使用：須署名並標示修改、限非商業，改作須以相同條款分享。
+- **署名：** 分享源自 Little-Remielle 的部分時，須保留上方署名、來源與授權連結，並標示修改。
+- **非商業：** 源自 Little-Remielle 的部分，不得以商業利益或金錢報酬為主要目的使用。
+- **相同方式分享：** 對 Little-Remielle 的改作（主要在 `src/pet.py` 與 `src/chat.py`）公開分享時，須採 CC BY-NC-SA 4.0 或其相容授權，且不得另加限制。
 - 源自 mtdybczjsy 的部分，權利屬原作者，本團隊無權代為授權。
-- 團隊新增的程式與美術素材目前未發布通用授權；如需使用，請先聯繫本團隊。
+- 團隊獨立新增的模組與美術素材目前未發布通用授權；如需使用，請先聯繫本團隊。
 - 引用或改作本專案時，請保留上述來源與團隊署名，且不得暗示獲得上游作者、本團隊或競賽主辦單位的背書。
